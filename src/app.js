@@ -2802,45 +2802,72 @@ function mapRow(n) {
 
 /* Mark-as-owned, everywhere in a panel.
 
-   The ledger is about what you HAVE, so the ☆ lives on every chip and row that
-   names something ownable — the region hub's found list, "what you need", direct
-   materials, used-to-make, quest rewards, recipe unlocks and the station a
-   recipe is made at (a facility you build, which the plan's Build chips already
-   tick the same way) — not just on the panel title. Regions, quests, skills and
-   spells are map context: nothing owns them. */
-const UNOWNABLE_KINDS = new Set(['region', 'quest', 'skill', 'spell']);
-const OWN_STAR_SELECTOR = '.mat, .found-row, .used-row, .recipe-unlock, .recipe-facility';
+   The ledger is about what you HAVE, so the tick lives on every chip and row
+   that names something markable — the region hub's found list, "what you need",
+   direct materials, used-to-make, quest rewards, recipe unlocks and the station
+   a recipe is made at (a facility you build, which the plan's Build chips
+   already tick the same way) — not just on the panel title. Quests and places
+   share the ledger with their own words: a quest is done, a place is visited,
+   anything else is owned. Skills and spells are map context: nothing marks them. */
+const UNOWNABLE_KINDS = new Set(['skill', 'spell']);
+const OWN_TICK_SELECTOR = '.mat, .found-row, .used-row, .recipe-unlock, .recipe-facility';
+const TICK_OFF = '☐';
+const TICK_ON = '☑';
 
-/** Append a ☆/★ toggle to every ownable chip and row in the open panel. */
+/** The words one mark uses, by what is being marked — one table so the header,
+ *  the rows, the search box and the toasts never describe the same click
+ *  differently. @param {string} kind @returns {{titleOn: string, titleOff: string, labelOn: string, labelOff: string, toastOn: string}} */
+function markWords(kind) {
+  if (kind === 'quest') return {
+    titleOn: 'You have done this quest — click to unmark',
+    titleOff: 'Mark this quest as done',
+    labelOn: 'Done', labelOff: 'Mark done', toastOn: 'Marked done',
+  };
+  if (kind === 'region') return {
+    titleOn: 'You have been here — click to unmark',
+    titleOff: 'Mark this place as visited',
+    labelOn: 'Visited', labelOff: 'Mark visited', toastOn: 'Marked visited',
+  };
+  return {
+    titleOn: 'You own this — click to unmark',
+    titleOff: 'Mark as owned (you have the recipe)',
+    labelOn: 'Owned', labelOff: 'Mark owned', toastOn: 'Marked owned',
+  };
+}
+
+/** Append a ☐/☑ tick to every markable chip and row in the open panel. */
 function addOwnStars() {
-  panelBody.querySelectorAll(OWN_STAR_SELECTOR).forEach(el => {
+  panelBody.querySelectorAll(OWN_TICK_SELECTOR).forEach(el => {
     const targetId = el.dataset.goto;
     const target = targetId && nodeById.get(targetId);
     if (!target || UNOWNABLE_KINDS.has(target.kind)) return;
     const has = owned.has(targetId);
+    const words = markWords(target.kind);
     el.classList.toggle('owned', has); // the chip/row wears the teal "you have it" tint too
-    const star = document.createElement('button');
-    star.type = 'button';
-    star.className = 'own-star' + (has ? ' on' : '');
-    star.dataset.ownToggle = targetId;
-    star.setAttribute('aria-pressed', String(has));
-    star.textContent = has ? '★' : '☆';
-    star.title = has ? `You own ${targetId} — click to unmark` : `Mark ${targetId} as owned (you have it)`;
-    star.setAttribute('aria-label', star.title);
-    el.appendChild(star);
+    const tick = document.createElement('button');
+    tick.type = 'button';
+    tick.className = 'own-tick' + (has ? ' on' : '');
+    tick.dataset.ownToggle = targetId;
+    tick.setAttribute('aria-pressed', String(has));
+    tick.textContent = has ? TICK_ON : TICK_OFF;
+    tick.title = has ? words.titleOn : words.titleOff;
+    tick.setAttribute('aria-label', has ? words.labelOn : words.labelOff);
+    el.appendChild(tick);
   });
 }
 
-/** Wire the ☆ toggles addOwnStars() added. The star swallows its own click so
- *  the row's jump-to-node handler still belongs to the rest of the row. */
+/** Wire the ticks addOwnStars() added. The tick swallows its own click so the
+ *  row's jump-to-node handler still belongs to the rest of the row. */
 function wireOwnStars(n) {
   panelBody.querySelectorAll('[data-own-toggle]').forEach(el => {
     el.onclick = (ev) => {
       ev.stopPropagation();
       const targetId = el.dataset.ownToggle;
+      const target = nodeById.get(targetId);
+      const words = markWords(target ? target.kind : '');
       const nowOwned = toggleOwned(targetId);
       renderPanelBody(n);
-      toast(nowOwned ? `Marked owned: ${targetId}` : `Unmarked: ${targetId}`);
+      toast(nowOwned ? `${words.toastOn}: ${targetId}` : `Unmarked: ${targetId}`);
     };
   });
 }
@@ -2869,19 +2896,20 @@ function closePanel() {
 
 document.getElementById('panelClose').onclick = closePanel;
 
-// the ☆ beside the title (grouped with ✎) — mark the item owned / unmark it
+// the tick beside the title (grouped with ✎) — mark the node / unmark it
 function syncOwnedBtn(n) {
   const b = document.getElementById('btnOwn');
   if (!b) return;
-  // region hubs and quests are not craftables — nothing to mark as owned
-  if (n.kind === 'region' || n.kind === 'quest') { b.hidden = true; return; }
+  // skills and spells are map context — nothing to mark
+  if (UNOWNABLE_KINDS.has(n.kind)) { b.hidden = true; return; }
   const has = owned.has(n.id);
+  const words = markWords(n.kind);
   b.hidden = false;
-  b.textContent = has ? '★' : '☆';
+  b.textContent = has ? TICK_ON : TICK_OFF;
   b.classList.toggle('on', has);
   b.setAttribute('aria-pressed', String(has));
-  b.title = has ? 'You own this — click to unmark' : 'Mark as owned (you have the recipe)';
-  b.setAttribute('aria-label', has ? 'Owned' : 'Mark owned');
+  b.title = has ? words.titleOn : words.titleOff;
+  b.setAttribute('aria-label', has ? words.labelOn : words.labelOff);
 }
 
 // The next level's unlock on a skill hub: with a character, the first level above
@@ -2907,9 +2935,10 @@ function renderPanelBody(n) {
   panel.classList.toggle('owned', owned.has(id)); // the codex itself marks an owned item
   const bo = document.getElementById('btnOwn');
   if (bo) bo.onclick = () => {
+    const words = markWords(n.kind);
     const has = toggleOwned(id);
     renderPanelBody(n);
-    toast(has ? `Marked owned: ${n.name}` : `Unmarked: ${n.name}`);
+    toast(has ? `${words.toastOn}: ${n.name}` : `Unmarked: ${n.name}`);
   };
   if (editingNodeId !== null && editingNodeId !== id) editingNodeId = null; // selection moved away
   if (editingNodeId === id) { renderNodeEditor(n); return; } // the ✎ edit view
@@ -3386,6 +3415,7 @@ searchInput.addEventListener('input', () => {
   if (!sugItems.length) { closeSuggestions(); return; }
   suggestions.innerHTML = sugItems.map((n, i) => {
     const has = owned.has(n.id);
+    const words = markWords(n.kind);
     return `
     <div class="sug-item" data-i="${i}">
       ${n.icon ? `<img src="${n.icon}" alt="">` : `<span class="sug-ico">${kindGlyph[n.kind] || '✦'}</span>`}
@@ -3394,8 +3424,8 @@ searchInput.addEventListener('input', () => {
         <div class="t">${esc(kindLabel[n.kind] || n.kind)}${outDegree.get(n.id) ? ' · used in ' + outDegree.get(n.id) : ''}</div>
       </div>
       <button class="sug-own${has ? ' on' : ''}" type="button" data-own="${i}" aria-pressed="${has}"
-              title="${has ? 'You own this — click to unmark' : 'Mark as owned (you have the recipe)'}"
-              aria-label="${has ? 'Owned' : 'Mark owned'}">${has ? '★' : '☆'}</button>
+              title="${esc(has ? words.titleOn : words.titleOff)}"
+              aria-label="${esc(has ? words.labelOn : words.labelOff)}">${has ? TICK_ON : TICK_OFF}</button>
     </div>`;
   }).join('');
   suggestions.classList.add('open');
@@ -3410,19 +3440,20 @@ searchInput.addEventListener('input', () => {
       selectNode(n.id);
     };
   });
-  // the right-aligned star marks the recipe owned without picking the result
+  // the right-aligned tick marks the node without picking the result
   suggestions.querySelectorAll('.sug-own').forEach(btn => {
     btn.onmousedown = (e) => e.preventDefault(); // keep the search input focused
     btn.onclick = (e) => {
       e.stopPropagation(); // don't also select the row
       const n = sugItems[Number(btn.dataset.own)];
+      const words = markWords(n.kind);
       const has = toggleOwned(n.id);
       btn.classList.toggle('on', has);
       btn.setAttribute('aria-pressed', String(has));
-      btn.setAttribute('aria-label', has ? 'Owned' : 'Mark owned');
-      btn.title = has ? 'You own this — click to unmark' : 'Mark as owned (you have the recipe)';
-      btn.textContent = has ? '★' : '☆';
-      toast(has ? `Marked owned: ${n.name}` : `Unmarked: ${n.name}`);
+      btn.setAttribute('aria-label', has ? words.labelOn : words.labelOff);
+      btn.title = has ? words.titleOn : words.titleOff;
+      btn.textContent = has ? TICK_ON : TICK_OFF;
+      toast(has ? `${words.toastOn}: ${n.name}` : `Unmarked: ${n.name}`);
     };
   });
 });

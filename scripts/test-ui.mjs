@@ -14,7 +14,7 @@
 //   smoke    boot, search, panel content, highlight, isolate, legend filter toggle
 //   panel    owned marks, possessions mode, path-to, facility links
 //   panelcodex  the codex panel's own TODO fixes, one check each: per-kind
-//            button vocabulary, a ☆ on every listed item (region rows and the
+//            button vocabulary, a tick on every listed item (region rows and the
 //            "what you need" chips too), found-in column alignment, no button
 //            row wider than the panel, and Isolate/highlight re-arranging AND
 //            refitting the map to what they show
@@ -678,21 +678,21 @@ async function secPanel() {
   await clearStorage(['dw.owned']);
   await boot();
 
-  // search results carry a right-aligned favourite star that marks the recipe
-  // owned in place (like the panel's ✓ Owned) without picking the result
+  // search results carry a right-aligned tick that marks the node in place
+  // (like the panel's tick) without picking the result
   await page.fill('#search', 'Iron Bar');
   await page.waitForTimeout(400);
-  ok('search result has an owned star', (await page.$$('.sug-item .sug-own')).length > 0);
-  ok('star starts empty', (await page.$eval('.sug-item .sug-own', el => el.textContent.trim())) === '☆');
+  ok('search result has a mark tick', (await page.$$('.sug-item .sug-own')).length > 0);
+  ok('tick starts empty', (await page.$eval('.sug-item .sug-own', el => el.textContent.trim())) === '☐');
   await page.click('.sug-item .sug-own');
   await page.waitForTimeout(400);
-  ok('star marks the item owned', await page.evaluate(() =>
+  ok('tick marks the item owned', await page.evaluate(() =>
     (JSON.parse(localStorage.getItem('dw.owned') || '[]')).includes('Iron Bar')));
-  ok('star fills when owned', (await page.$eval('.sug-item .sug-own', el => el.textContent.trim())) === '★');
-  ok('star does not open the panel', await page.$eval('#panel', el => !el.classList.contains('open')));
+  ok('tick fills when owned', (await page.$eval('.sug-item .sug-own', el => el.textContent.trim())) === '☑');
+  ok('tick does not open the panel', await page.$eval('#panel', el => !el.classList.contains('open')));
   await page.click('.sug-item .sug-own');
   await page.waitForTimeout(400);
-  ok('star unmarks on a second click', await page.evaluate(() =>
+  ok('tick unmarks on a second click', await page.evaluate(() =>
     !(JSON.parse(localStorage.getItem('dw.owned') || '[]')).includes('Iron Bar')));
 
   for (const item of ['Furnace', 'Campfire']) {
@@ -761,7 +761,7 @@ async function secPanel() {
 
   // restore the ledger — later sections assume only the panel section's
   // original Furnace + Campfire are owned (the edits section opens Iron Bar
-  // and expects its ☆ to start empty)
+  // and expects its tick to start empty)
   for (const item of ['Iron Ore', 'Iron Bar']) {
     await page.fill('#search', item);
     await page.keyboard.press('Enter');
@@ -821,17 +821,17 @@ async function secEdits() {
     !!el.parentElement.querySelector('#btnEditData')));
   ok('edit ✎ is icon-only with the edit tooltip', await page.$eval('#btnEditData', el =>
     el.textContent.trim() === '✎' && /saved in this browser/.test(el.title)));
-  ok('owned ☆ sits beside the title, grouped with ✎', await page.$eval('#btnEditData', el =>
+  ok('owned tick sits beside the title, grouped with ✎', await page.$eval('#btnEditData', el =>
     el.nextElementSibling && el.nextElementSibling.id === 'btnOwn'));
-  ok('owned ☆ is icon-only', await page.$eval('#btnOwn', el => el.textContent.trim() === '☆'));
+  ok('owned tick is icon-only', await page.$eval('#btnOwn', el => el.textContent.trim() === '☐'));
   await page.click('#btnOwn');
   await page.waitForTimeout(300);
-  ok('owned ☆ flips to ★ in the header', await page.$eval('#btnOwn', el => el.textContent.trim() === '★'));
-  ok('owned ☆ writes the ledger', await page.evaluate(() =>
+  ok('owned tick flips to ☑ in the header', await page.$eval('#btnOwn', el => el.textContent.trim() === '☑'));
+  ok('owned tick writes the ledger', await page.evaluate(() =>
     (JSON.parse(localStorage.getItem('dw.owned') || '[]')).includes('Iron Bar')));
   await page.click('#btnOwn'); // unmark again — later sections expect a clean ledger
   await page.waitForTimeout(300);
-  ok('owned ☆ unmarks', await page.$eval('#btnOwn', el => el.textContent.trim() === '☆'));
+  ok('owned tick unmarks', await page.$eval('#btnOwn', el => el.textContent.trim() === '☐'));
 
   // the read view lists custom links but does not edit them (P6-3)
   ok('read view shows a Links section', await page.$eval('#panelBody', el =>
@@ -1814,6 +1814,14 @@ async function secQuests() {
   await clearStorage(['dw.legendKinds', 'dw.showQuestEdges', 'dw.showOrphans',
     'dw.showMatEdges', 'dw.showSkillEdges', 'dw.showRegionEdges']);
   await boot();
+  // marking a story node re-runs the possessions pass, which can reflow the map
+  const settle = async () => {
+    await page.waitForTimeout(400);
+    await page.waitForFunction(() => {
+      const ind = document.getElementById('layoutInd');
+      return !ind || !ind.classList.contains('on');
+    }, null, { timeout: 60000, polling: 250 });
+  };
 
   const layer = await page.evaluate(() => {
     const cy = window.__cy;
@@ -1861,7 +1869,10 @@ async function secQuests() {
     body: document.getElementById('panelBody').textContent,
     rewards: [...document.querySelectorAll('#panelBody .fi-jump')].map(e => e.dataset.goto),
     regionJump: [...document.querySelectorAll('#panelBody [data-goto]')].map(e => e.dataset.goto),
-    ownedHidden: document.getElementById('btnOwn').hidden,
+    ownHidden: document.getElementById('btnOwn').hidden,
+    ownGlyph: document.getElementById('btnOwn').textContent.trim(),
+    ownTitle: document.getElementById('btnOwn').title,
+    ownLabel: document.getElementById('btnOwn').getAttribute('aria-label'),
   }));
   ok('the quest panel is typed as a quest, with its regions',
     /^Quest · Primary · Brynmoor \/ Ghornfell$/.test(qPanel.type), qPanel.type);
@@ -1871,7 +1882,54 @@ async function secQuests() {
     qPanel.rewards.includes('Anti-Dragon Shield') && qPanel.rewards.includes('Noxious Draconic Visage'),
     qPanel.rewards.join(', '));
   ok('the quest jumps back to its region', qPanel.regionJump.includes('Brynmoor') && qPanel.regionJump.includes('Ghornfell'));
-  ok('a quest cannot be marked owned', qPanel.ownedHidden === true);
+  ok('a quest carries a tick that says done, not owned',
+    qPanel.ownHidden === false && qPanel.ownGlyph === '☐' &&
+    qPanel.ownTitle === 'Mark this quest as done' && qPanel.ownLabel === 'Mark done',
+    `${qPanel.ownGlyph} ${qPanel.ownLabel} — ${qPanel.ownTitle}`);
+  await page.click('#btnOwn');
+  await settle();
+  const questDone = await page.evaluate(() => ({
+    stored: JSON.parse(localStorage.getItem('dw.owned') || '[]').includes('Dragon Slayer'),
+    glyph: document.getElementById('btnOwn').textContent.trim(),
+    label: document.getElementById('btnOwn').getAttribute('aria-label'),
+    title: document.getElementById('btnOwn').title,
+  }));
+  ok('clicking the quest tick marks it done',
+    questDone.stored && questDone.glyph === '☑' && questDone.label === 'Done' &&
+    questDone.title === 'You have done this quest — click to unmark',
+    `${questDone.glyph} ${questDone.label}`);
+  await page.click('#btnOwn');
+  await settle();
+  ok('clicking again unmarks the quest', await page.evaluate(() =>
+    !JSON.parse(localStorage.getItem('dw.owned') || '[]').includes('Dragon Slayer')));
+
+  // a region hub carries the same tick, in the words of a place
+  await page.evaluate(() => window.selectNode('Bleakfields Valley'));
+  await page.waitForTimeout(300);
+  const regionMark = await page.evaluate(() => ({
+    hidden: document.getElementById('btnOwn').hidden,
+    glyph: document.getElementById('btnOwn').textContent.trim(),
+    title: document.getElementById('btnOwn').title,
+    label: document.getElementById('btnOwn').getAttribute('aria-label'),
+  }));
+  ok('a region carries a tick that says visited',
+    regionMark.hidden === false && regionMark.glyph === '☐' &&
+    regionMark.title === 'Mark this place as visited' && regionMark.label === 'Mark visited',
+    `${regionMark.glyph} ${regionMark.label} — ${regionMark.title}`);
+  await page.click('#btnOwn');
+  await settle();
+  const regionVisited = await page.evaluate(() => ({
+    stored: JSON.parse(localStorage.getItem('dw.owned') || '[]').includes('Bleakfields Valley'),
+    glyph: document.getElementById('btnOwn').textContent.trim(),
+    label: document.getElementById('btnOwn').getAttribute('aria-label'),
+  }));
+  ok('clicking the region tick marks it visited',
+    regionVisited.stored && regionVisited.glyph === '☑' && regionVisited.label === 'Visited',
+    `${regionVisited.glyph} ${regionVisited.label}`);
+  await page.click('#btnOwn');
+  await settle();
+  ok('clicking again unmarks the region', await page.evaluate(() =>
+    !JSON.parse(localStorage.getItem('dw.owned') || '[]').includes('Bleakfields Valley')));
 
   // a quest that unlocks a mount says so
   await page.evaluate(() => window.selectNode('The Wild Hunt'));
@@ -2207,7 +2265,7 @@ async function secMobile() {
 
 /* ── panelcodex ────────────────────────────────────────────────────────── */
 // The codex panel bugs the TODO listed, each one pinned by a check: the button
-// vocabulary per node kind, a ☆ on every listed item, the found-in column
+// vocabulary per node kind, a tick on every listed item, the found-in column
 // alignment, button rows that stay inside the panel, and the two things that
 // make Isolate/highlight usable — the map recomputes on what is shown, and the
 // view refits to it (the old code fitted the whole model, zooming a 44-node
@@ -2291,27 +2349,28 @@ async function secPanelCodex() {
     const all = [...document.querySelectorAll('#panelBody .found-row')];
     return {
       rows: all.length,
-      stars: all.filter(r => r.querySelector('.own-star')).length,
+      ticks: all.filter(r => r.querySelector('.own-tick')).length,
       first: all[0].dataset.goto,
       title: document.getElementById('panelTitle').textContent,
     };
   });
-  ok('every item a region hub lists carries its own ☆ toggle',
-    rows.rows > 5 && rows.stars === rows.rows, `${rows.stars}/${rows.rows} rows have a star`);
+  ok('every item a region hub lists carries its own tick',
+    rows.rows > 5 && rows.ticks === rows.rows, `${rows.ticks}/${rows.rows} rows have a tick`);
 
-  await page.click('#panelBody .found-row .own-star');
+  await page.click('#panelBody .found-row .own-tick');
   await page.waitForTimeout(500);
-  const starred = await page.evaluate(() => ({
+  const ticked = await page.evaluate(() => ({
     ledger: JSON.parse(localStorage.getItem('dw.owned') || '[]'),
     badge: document.getElementById('ownedCount').textContent,
-    on: document.querySelectorAll('#panelBody .found-row .own-star.on').length,
+    on: document.querySelectorAll('#panelBody .found-row .own-tick.on').length,
+    glyph: document.querySelector('#panelBody .found-row .own-tick.on')?.textContent.trim(),
     title: document.getElementById('panelTitle').textContent,
     selected: window.__cy.$('.sel').map(n => n.id())[0],
   }));
-  ok('a ☆ inside a row marks that item owned without opening it',
-    starred.ledger.includes(rows.first) && starred.on === 1 && starred.badge === '1' &&
-    starred.title === rows.title && starred.selected === 'Bleakfields Valley',
-    `ledger=${starred.ledger.join(',')} panel stayed on ${starred.title}`);
+  ok('a tick inside a row marks that item owned without opening it',
+    ticked.ledger.includes(rows.first) && ticked.on === 1 && ticked.glyph === '☑' && ticked.badge === '1' &&
+    ticked.title === rows.title && ticked.selected === 'Bleakfields Valley',
+    `ledger=${ticked.ledger.join(',')} glyph=${ticked.glyph} panel stayed on ${ticked.title}`);
 
   const jumped = await page.evaluate(() => {
     document.querySelector('#panelBody .found-row .fr').click();
@@ -2319,29 +2378,29 @@ async function secPanelCodex() {
   });
   ok('the rest of the row still jumps to the item it names', jumped === rows.first, `jumped to ${jumped}`);
 
-  // …and the ☆ is on the plan's chips too ("what you need"), not only on rows
+  // …and the tick is on the plan's chips too ("what you need"), not only on rows
   const chips = await page.evaluate(() => {
     window.selectNode('Iron Sword');
     const mats = [...document.querySelectorAll('#panelBody .mat')];
     return {
       chips: mats.length,
-      stars: mats.filter(m => m.querySelector('.own-star')).length,
+      ticks: mats.filter(m => m.querySelector('.own-tick')).length,
       skillChips: mats.filter(m => m.classList.contains('sk')).length,
     };
   });
-  ok('the ☆ reaches the "what you need" chips (and leaves skill chips alone)',
-    chips.chips > 5 && chips.stars === chips.chips - chips.skillChips && chips.skillChips > 0,
-    `${chips.stars} of ${chips.chips} chips starred, ${chips.skillChips} skill chips skipped`);
+  ok('the tick reaches the "what you need" chips (and leaves skill chips alone)',
+    chips.chips > 5 && chips.ticks === chips.chips - chips.skillChips && chips.skillChips > 0,
+    `${chips.ticks} of ${chips.chips} chips ticked, ${chips.skillChips} skill chips skipped`);
 
-  await page.click('#panelBody .mat .own-star');
+  await page.click('#panelBody .mat .own-tick');
   // marking owned re-runs the possessions pass, which can reflow the map — let it
   // land before the viewport resizes below (a resize mid-layout is a race)
   await waitSettled();
   const chipOwned = await page.evaluate(() => ({
     badge: document.getElementById('ownedCount').textContent,
-    on: document.querySelectorAll('#panelBody .mat .own-star.on').length,
+    on: document.querySelectorAll('#panelBody .mat .own-tick.on').length,
   }));
-  ok('a ☆ on a chip marks it owned too', chipOwned.on === 1 && chipOwned.badge === '2',
+  ok('a tick on a chip marks it owned too', chipOwned.on === 1 && chipOwned.badge === '2',
     `${chipOwned.on} on, badge ${chipOwned.badge}`);
 
   // found-in alignment: one icon column, one name column, no hole between them
@@ -2416,12 +2475,12 @@ async function secPanelCodex() {
 
   // ── one codex per kind, swept in a single pass ─────────────────────────
   // The panel is where a bug per kind hides: a row rendered one way for items
-  // and another for story nodes, a ☆ on something nobody owns, a node whose own
-  // page is named but not linked. So every kind the app can open is opened here
-  // — the sixteen in the dataset plus the three overlay kinds it synthesizes —
-  // and each is asked the same three things: does the panel render, do its own
-  // rows carry the ☆ exactly where the row's target is ownable, and does it end
-  // with the wiki page the node is described on.
+  // and another for story nodes, a tick on something nobody can mark, a node
+  // whose own page is named but not linked. So every kind the app can open is
+  // opened here — the sixteen in the dataset plus the three overlay kinds it
+  // synthesizes — and each is asked the same three things: does the panel
+  // render, do its own rows carry the tick exactly where the row's target is
+  // markable, and does it end with the wiki page the node is described on.
   const firstOfKind = await page.evaluate(() => {
     const first = {};
     for (const n of window.DW_DATA.nodes) if (!first[n.kind]) first[n.kind] = n.id;
@@ -2434,7 +2493,7 @@ async function secPanelCodex() {
   // URL, so their link is derived from the node's name (see wikiPageUrl in src/app.js)
   const STORY_KINDS = new Set(['region', 'quest', 'mount']);
   const derivedWiki = id => `https://dragonwilds.runescape.wiki/w/${encodeURI(String(id).replace(/ /g, '_'))}`;
-  let sweptRows = 0, sweptOwnable = 0;
+  let sweptRows = 0, sweptMarkable = 0;
   for (const [kind, id] of Object.entries(firstOfKind)) {
     await page.evaluate(nodeId => window.selectNode(nodeId), id);
     await page.waitForTimeout(250);
@@ -2442,38 +2501,38 @@ async function secPanelCodex() {
       const body = document.getElementById('panelBody');
       const sections = [...body.children];
       const link = sections.length ? sections[sections.length - 1].querySelector('a[href*="dragonwilds.runescape.wiki/w/"]') : null;
-      const unownable = new Set(['region', 'quest', 'skill', 'spell']);
+      const unmarkable = new Set(['skill', 'spell']);
       const rows = [...body.querySelectorAll('[data-goto]')]
         .filter(el => window.__cy.getElementById(el.dataset.goto).nonempty())
         .map(el => ({
           // the kind rides on the node's meta, not on its data (see the eles in src/app.js)
-          ownable: !unownable.has((window.__cy.getElementById(el.dataset.goto).data('meta') || {}).kind),
-          star: !!el.querySelector('.own-star'),
+          markable: !unmarkable.has((window.__cy.getElementById(el.dataset.goto).data('meta') || {}).kind),
+          tick: !!el.querySelector('.own-tick'),
         }));
       return {
         title: document.getElementById('panelTitle').textContent,
         sections: sections.length,
         href: link ? link.getAttribute('href') : null,
         rows: rows.length,
-        ownable: rows.filter(r => r.ownable).length,
-        starred: rows.filter(r => r.ownable && r.star).length,
-        contextStars: rows.filter(r => !r.ownable && r.star).length,
+        markable: rows.filter(r => r.markable).length,
+        ticked: rows.filter(r => r.markable && r.tick).length,
+        contextTicks: rows.filter(r => !r.markable && r.tick).length,
         wider: [...body.querySelectorAll('.p-actions')].filter(el => el.scrollWidth > el.clientWidth + 1).length,
       };
     });
     const wantWiki = storedWiki.get(id) || (STORY_KINDS.has(kind) ? derivedWiki(id) : null);
     sweptRows += res.rows;
-    sweptOwnable += res.ownable;
-    ok(`the ${kind} codex opens with its own rows, ☆s and wiki link`,
+    sweptMarkable += res.markable;
+    ok(`the ${kind} codex opens with its own rows, ticks and wiki link`,
       res.title === id && res.sections > 0 && res.wider === 0 &&
-      res.starred === res.ownable && res.contextStars === 0 &&
+      res.ticked === res.markable && res.contextTicks === 0 &&
       (wantWiki ? res.href === wantWiki : res.href === null),
-      `${res.rows} rows (${res.ownable} ownable, ${res.starred} starred) · wiki ${res.href ? res.href.replace('https://dragonwilds.runescape.wiki', '…') : '— none —'}`);
+      `${res.rows} rows (${res.markable} markable, ${res.ticked} ticked) · wiki ${res.href ? res.href.replace('https://dragonwilds.runescape.wiki', '…') : '— none —'}`);
   }
   // …and the sweep is not vacuous: those kinds really do list things to tick
   ok('the panel sweep covers rows with something to tick',
-    sweptRows > 20 && sweptOwnable > 10,
-    `${sweptRows} rows across ${Object.keys(firstOfKind).length} kinds, ${sweptOwnable} of them ownable`);
+    sweptRows > 20 && sweptMarkable > 10,
+    `${sweptRows} rows across ${Object.keys(firstOfKind).length} kinds, ${sweptMarkable} of them markable`);
 }
 
 /* ── maplinks ──────────────────────────────────────────────────────────── */

@@ -245,17 +245,17 @@ body.path-arming #panelBody { pointer-events: none; }
 }
 .btn.primary:hover { background: linear-gradient(180deg, rgba(226, 185, 92, 0.3), rgba(226, 185, 92, 0.12)); }
 
-/* the ☆ that marks a chip or row owned (see addOwnStars in src/app.js) — one
-   star per ownable thing, wherever the panel lists it */
-.own-star {
+/* the ☐/☑ tick that marks a chip or row (see addOwnStars in src/app.js) — one
+   tick per markable thing, wherever the panel lists it */
+.own-tick {
   flex: none; margin-left: auto; width: 20px; height: 20px; padding: 0;
-  display: grid; place-items: center; line-height: 1; font-size: 13px;
+  display: grid; place-items: center; line-height: 1; font-size: 14px;
   background: none; border: 1px solid transparent; border-radius: 6px;
   color: var(--faint); cursor: pointer;
   transition: color 0.15s, background 0.15s, border-color 0.15s;
 }
-.own-star:hover { color: var(--gold-bright); border-color: var(--gold-dim); background: var(--bg1); }
-.own-star.on { color: var(--gold-bright); }
+.own-tick:hover { color: var(--gold-bright); border-color: var(--gold-dim); background: var(--bg1); }
+.own-tick.on { color: var(--gold-bright); }
 .found-row.owned .fr, .used-row.owned .un { color: var(--teal); }
 
 /* used-in rows */

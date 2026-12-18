@@ -8,13 +8,15 @@
    Possessions mode adds on top.
 
    `owned` is a single mutable Set and is exported as-is, so the panel, the
-   search stars, the plan builder and the path query all read and mark the same
-   object without a wrapper. The rest of the cluster is private; app.js hands
+   search ticks, the plan builder and the path query all read and mark the same
+   object without a wrapper. Quests (done) and regions (visited) live in the
+   same ledger, but a visited place is not a possession: it seeds no reach. The rest of the cluster is private; app.js hands
    the module the graph, the two app-owned flags it reads (Possessions focus and
    the current isolation root) and the four repaint callbacks it triggers.
    ═══════════════════════════════════════════════════════════════ */
 
 const D = window.DW_DATA;
+const kindOf = new Map(D.nodes.map(n => [n.id, n.kind]));
 
 // the ledger itself — restored per character by a page reload (dw.owned is one
 // of characters.js's per-character STATE_KEYS)
@@ -26,7 +28,7 @@ let getIsolatedRoot = () => null;
 let afterVisibility = () => {};  // applyCategoryVisibility
 let refreshReadout = () => {};   // updateReadout
 let reflow = () => {};           // scheduleReflow
-let fit = () => {};              // fitSoon
+let fitView = () => {};          // fitSoon
 let ownedCountEl = null;
 
 export function initPossessions({
@@ -39,7 +41,7 @@ export function initPossessions({
   if (applyCategoryVisibility) afterVisibility = applyCategoryVisibility;
   if (updateReadout) refreshReadout = updateReadout;
   if (scheduleReflow) reflow = scheduleReflow;
-  if (fitSoon) fit = fitSoon;
+  if (fitSoon) fitView = fitSoon;
   ownedCountEl = document.getElementById('ownedCount');
 }
 
@@ -49,8 +51,8 @@ export function persistOwned() {
   ownedCountEl.classList.toggle('has', owned.size > 0);
 }
 
-// Toggle one item's owned mark and repaint — shared by the node panel and the
-// search box's right-aligned favourite stars. Returns the new owned state.
+// Toggle one node's mark and repaint — shared by the node panel and the search
+// box's right-aligned ticks. Returns the new marked state.
 export function toggleOwned(id) {
   if (owned.has(id)) owned.delete(id); else owned.add(id);
   persistOwned();
@@ -59,9 +61,11 @@ export function toggleOwned(id) {
 }
 
 function propagateReach() {
-  // walk forward from owned nodes through recipe + skill edges
+  // walk forward from owned nodes through recipe + skill edges; a visited place
+  // seeds nothing — its quests and rewards are not reachable just because you
+  // have been there
   const reach = new Set();
-  const stack = [...owned];
+  const stack = [...owned].filter(id => kindOf.get(id) !== 'region');
   while (stack.length) {
     const cur = stack.pop();
     if (reach.has(cur)) continue;
@@ -80,7 +84,7 @@ function propagateReach() {
 function applyOwnedMarks() {
   cy.nodes().forEach(n => { n.toggleClass('ownedMark', owned.has(n.id())); });
   cy.edges().forEach(e => {
-    const s = owned.has(e.source().id());
+    const s = owned.has(e.source().id()) && kindOf.get(e.source().id()) !== 'region';
     const t = owned.has(e.target().id());
     e.toggleClass('ownedEdge', s && t);
     e.toggleClass('ownedEnable', s && !t);
@@ -97,7 +101,7 @@ export function applyPossessions() {
     });
     refreshReadout();
     reflow();
-    if (!getIsolatedRoot()) fit();
+    if (!getIsolatedRoot()) fitView();
     return;
   }
   const reach = propagateReach();

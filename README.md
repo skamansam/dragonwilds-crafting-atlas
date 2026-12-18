@@ -218,11 +218,13 @@ unrelated params such as `?tour=robes` are preserved. The parameter list lives i
   panels list what they unlock under **Unlocks when obtained**, and recipe cards learned this
   way show a gold chip naming the unlock item, so "why can't I craft this yet?" is answerable
   from both ends. (Skill levels grant recipes too — see a skill hub's **Level unlocks**.)
-- **Possessions** (header chip): mark items with the **☆** beside their name in the panel (it
-  fills to **★**) — or tap the **☆** right-aligned on any search result to mark that item's
+- **Possessions** (header chip): mark items with the **☐** beside their name in the panel (it
+  fills to **☑**) — or tap the **☐** right-aligned on any search result to mark that item's
   recipe owned in place — then flip the
-  Possessions chip to see only what you can reach from what you have. The count badge next to
-  the chip shows how many items you've marked; everything is persisted in your browser.
+  Possessions chip to see only what you can reach from what you have. The same tick marks a
+  quest **done** and a region **visited** (their panels say so in their own words). The count
+  badge next to the chip shows how many things you've marked; everything is persisted in your
+  browser.
 
 ### Focus tools
 
@@ -480,7 +482,7 @@ live URL sync, isolation on load, foreign-param preservation, bad values) and a
 returning to it node for node, a deep link revealing a hidden node, and the two
 params that describe it).
 Its `panelcodex` section pins the codex panel's own behaviour (each node kind's button
-vocabulary, the owned ☆ on every listed item, found-in alignment, no action row wider
+vocabulary, the mark tick on every listed item, found-in alignment, no action row wider
 than the panel, and Isolate/highlight re-arranging and refitting the map to what they
 show), its `maplinks` section follows the live-map hand-off (every linked node opens its own
 pre-filtered view in the codex, a node the map draws nothing for gets no row, and the agent

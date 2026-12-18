@@ -82,6 +82,9 @@ let ctx = null;
 // saying "it is gathered or obtained directly" about one is just wrong
 const META_KINDS = new Set(['region', 'quest', 'skill', 'spell', 'mount']);
 
+// the ledger's word depends on what is marked: a quest is done, a place visited
+const markedWord = (kind) => (kind === 'quest' ? 'marked done' : kind === 'region' ? 'marked visited' : 'marked owned');
+
 /** Resolve a name or id the agent passed to a real node, or explain the miss. */
 function resolveItem(ref) {
   const raw = String(ref == null ? '' : ref).trim();
@@ -124,7 +127,7 @@ function buildTools() {
         const hits = ctx.searchItems(String(query || ''), Math.min(Math.max(Number(limit) || 10, 1), 50));
         if (!hits.length) return `Nothing in the atlas matches "${query}".`;
         return `${hits.length} match${hits.length === 1 ? '' : 'es'} for "${query}":\n` +
-          hits.map(n => `· ${n.name} (${ctx.kindLabelOf(n.id)}, id ${n.id})${ctx.owned.has(n.id) ? ' — marked owned' : ''}`).join('\n');
+          hits.map(n => `· ${n.name} (${ctx.kindLabelOf(n.id)}, id ${n.id})${ctx.owned.has(n.id) ? ` — ${markedWord(n.kind)}` : ''}`).join('\n');
       },
     },
     {
@@ -145,7 +148,7 @@ function buildTools() {
         const quest = ctx.questById.get(node.id);
         const mount = ctx.mountById.get(node.id);
         const members = ctx.regionMembers.get(node.id);
-        let out = `${node.name} — ${ctx.kindLabelOf(node.id)} (id ${node.id})${ctx.owned.has(node.id) ? ' · marked owned' : ''}\n`;
+        let out = `${node.name} — ${ctx.kindLabelOf(node.id)} (id ${node.id})${ctx.owned.has(node.id) ? ` · ${markedWord(node.kind)}` : ''}\n`;
         if (node.description?.length) out += `Description: ${node.description.join(' ')}\n`;
         if (node.stats && Object.keys(node.stats).length) {
           out += `Stats: ${Object.entries(node.stats).map(([k, v]) => `${k} ${v}`).join(', ')}\n`;
@@ -298,13 +301,13 @@ function buildTools() {
     },
     {
       name: 'atlas_get_owned',
-      description: 'The user\'s owned ledger (their possessions in game): every item marked owned. Marking is what powers the "from what you own" plans and the reachable-only view.',
+      description: 'The user\'s owned ledger: items they own, quests they have done and places they have visited. Marking is what powers the "from what you own" plans and the reachable-only view.',
       inputSchema: { type: 'object', properties: {} },
       annotations: readOnly(),
       execute: async () => {
         const list = [...ctx.owned];
-        if (!list.length) return 'Nothing is marked owned yet. Use atlas_set_owned to mark an item the user has.';
-        return `${list.length} item${list.length === 1 ? '' : 's'} marked owned: ${list.join(', ')}`;
+        if (!list.length) return 'Nothing is marked yet. Use atlas_set_owned to mark an item the user has, a quest they have done or a place they have visited.';
+        return `${list.length} item${list.length === 1 ? '' : 's'} marked: ${list.join(', ')}`;
       },
     },
     {
@@ -389,7 +392,7 @@ function buildTools() {
     },
     {
       name: 'atlas_set_owned',
-      description: 'Add or remove an item in the user\'s owned ledger. Marking an item owned changes what the plans count as missing, so only mark what the user says they have.',
+      description: 'Add or remove a node in the user\'s owned ledger — an item owned, a quest done, a place visited. Marking an item owned changes what the plans count as missing, so only mark what the user says they have.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -404,7 +407,7 @@ function buildTools() {
         if (error) return error;
         const has = ctx.owned.has(node.id);
         if (has !== !!owned) ctx.toggleOwned(node.id);
-        return `${node.name} is now ${owned ? 'marked owned' : 'not marked owned'} (${ctx.owned.size} item${ctx.owned.size === 1 ? '' : 's'} in the ledger).`;
+        return `${node.name} is now ${owned ? markedWord(node.kind) : 'not marked'} (${ctx.owned.size} item${ctx.owned.size === 1 ? '' : 's'} in the ledger).`;
       },
     },
     {
