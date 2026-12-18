@@ -1968,7 +1968,9 @@ async function secQuests() {
   // The region pages' own ==Resources== sections, folded into the same hubs.
   // They read the opposite way round from found-in prose, so they fill the
   // territories no item page ever names — Bleakfields Valley had no hub at all
-  // before this source, and its 17 members are the wiki's own list for it.
+  // before this source, and its members are the wiki's own list for it. The
+  // count is read off the overlay, not pinned: the wiki renames its plant pages
+  // ("Pumpkin (plant)" → "Pumpkin"), so a hard number goes stale on its own.
   const rr = await page.evaluate(() => {
     const R = window.DW_REGION_RESOURCES || {};
     const regions = Object.keys(R.regions || {});
@@ -1977,6 +1979,7 @@ async function secQuests() {
     return {
       regions: regions.length,
       links: regions.reduce((n, r) => n + Object.keys(R.regions[r]).length, 0),
+      members: Object.keys((R.regions || {})['Bleakfields Valley'] || {}).length,
       source: R.source || '', generated: !!R.generatedAt,
       hub: hub.nonempty(), hidden: hub.nonempty() && hub.hasClass('hidden'),
       orphan: hub.nonempty() && hub.hasClass('orphan'),
@@ -1988,8 +1991,8 @@ async function secQuests() {
     rr.regions >= 20 && rr.links >= 290 && /\/w\/Ashenfall$/.test(rr.source) && rr.generated,
     `${rr.regions} regions, ${rr.links} links, source=${rr.source}`);
   ok('a territory only the region pages name now has a hub',
-    rr.hub && !rr.hidden && !rr.orphan && rr.spokes === 17 && rr.rowOn && rr.shownSpokes > 0,
-    `Bleakfields Valley: hub=${rr.hub} spokes=${rr.spokes}, row on=${rr.rowOn} (${rr.shownSpokes} shown — its gatherables are dead ends)`);
+    rr.hub && !rr.hidden && !rr.orphan && rr.members >= 10 && rr.spokes === rr.members && rr.rowOn && rr.shownSpokes > 0,
+    `Bleakfields Valley: hub=${rr.hub} spokes=${rr.spokes}/${rr.members}, row on=${rr.rowOn} (${rr.shownSpokes} shown — its gatherables are dead ends)`);
 
   // the panel reads like the wiki page it came from: the item and its verb
   await page.evaluate(() => window.selectNode('Bleakfields Valley'));
@@ -2002,7 +2005,7 @@ async function secQuests() {
     })),
   }));
   ok('the hub lists what its page lists, with the page\'s own gather verbs',
-    /What you find here \(17\)/.test(rrPanel.body)
+    new RegExp(`What you find here \\(${rr.members}\\)`).test(rrPanel.body)
     && rrPanel.rows.some(r => r.item === 'Cadavaberries' && r.how === 'picked')
     && rrPanel.rows.some(r => r.item === 'Willow Tree' && r.how === 'chopped')
     && rrPanel.rows.every(r => r.jumpable),
