@@ -621,7 +621,12 @@ for (const [mountId, mount] of mountById) {
    It is a view, not a mode: any kind row, a search or "Show everything" leaves
    it and remembers that for the next visit, ↺ All comes back to it, and a node
    it hides is revealed (not refused) when the visitor asks for it by name. */
-const STARTER_QUEST = [...questById].find(([, q]) => /automatically started/i.test(q.whereToStart || ''))?.[0] || null;
+// The starter quest is the one the wiki describes as started automatically; the
+// December 2026 wiki rewrite dropped that phrase from First Steps' text, so fall
+// back to the first primary tutorial quest (its `saga = Tutorial` is the same fact).
+const STARTER_QUEST = [...questById].find(([, q]) => /automatically started/i.test(q.whereToStart || ''))?.[0]
+  || [...questById].find(([, q]) => q.type === 'primary' && /tutorial/i.test(q.tier || ''))?.[0]
+  || null;
 const starterNodes = new Set();
 for (const node of nodeById.values()) if (node.kind === 'skill') starterNodes.add(node.id);
 if (STARTER_QUEST) {
@@ -948,6 +953,22 @@ let lastSpacing = null; // spacing of the most recent live layout run
 // src/layout-snapshots.js (Phase 2c); savedLayouts and curatedLayouts moved with
 // them and are cached there.
 
+/**
+ * Key of the graph the visitor can see right now: every visible node id and
+ * visible edge id, in scene order. Property edits (owned ticks, wiki links,
+ * stats, descriptions) leave it unchanged, so the automatic layout reflow can
+ * tell a real add/remove of nodes or links from a repaint that only changes
+ * labels or classes (user report, 2026-12-18: editing a node re-arranged the map).
+ * @returns {string}
+ */
+function shownGraphKey() {
+  const parts = [];
+  for (const n of cy.nodes()) if (!n.hasClass('hidden')) parts.push('n:' + n.id());
+  for (const e of cy.edges()) if (!e.hasClass('hidden')) parts.push('e:' + e.id());
+  return parts.join('|');
+}
+let lastShownKey = null; // the shown graph the last layout was run (or scheduled) for
+
 // toast() / toastWithUndo() / upgradeToastWithUndo() live in src/toast.js
 // (Phase 2c). runLayout below still calls upgradeToastWithUndo() when a run
 // starts, so a settings flip's Undo button lands on the toast the flip caused.
@@ -959,6 +980,8 @@ function runLayout(preset = currentLayout, { skipSaved = false, forceMain = fals
   // graph-change reflows with nothing shown have nothing to arrange (class-
   // based check: :visible lags the style pass)
   if (visibleOnly && cy.nodes('.hidden').length === cy.nodes().length) return;
+  // this run arranges exactly the shown graph from here on
+  lastShownKey = shownGraphKey();
   // supersede every in-flight run BEFORE this one touches positions:
   //  · bump the main-thread token — a superseded async layout still calls
   //    layoutPositions when its promise resolves (elk's stop() is a no-op), and
@@ -1295,6 +1318,7 @@ function leaveStarterView() {
   lgStarterRow.querySelector('.lg-check').textContent = '◇';
 }
 function applyCategoryVisibility() {
+  const shownBefore = shownGraphKey();
   cy.batch(() => {
     for (const n of cy.nodes()) {
       // An isolation owns the shown set. This pass runs on every kind / starting
@@ -1318,8 +1342,14 @@ function applyCategoryVisibility() {
   });
   applyEdgeVisibility(); // re-assert link prefs — the loop above strips .hidden from every edge
   updateReadout();
-  scheduleReflow(); // ⚙ re-layout on graph change (no-op when the option is off)
-  if (!isolatedRoot) fitSoon();
+  // ⚙ re-layout on graph change only when the SHOWN set actually changed — a
+  // property edit (kind stays in the same filter, label or stats changed) must
+  // not re-run the layout. No visible change, no reflow and no refit.
+  const shownAfter = shownGraphKey();
+  if (shownAfter !== shownBefore) {
+    scheduleReflow();
+    if (!isolatedRoot) fitSoon();
+  }
 }
 
 // ⚙ "re-layout on graph change": the shown graph changed (filters, isolation,
@@ -1336,13 +1366,23 @@ let bootPopulating = false; // the boot populate already runs the layout itself
 // :visible reads stale inside the same tick.
 let savedRunHidden = null;
 function scheduleReflow() {
-  if (bootPopulating) return;
+  const shownKey = shownGraphKey();
+  if (bootPopulating) { lastShownKey = shownKey; return; }
   if (!autoRelayoutOn()) return;
+  // property edits (owned ticks, field edits) call this through
+  // applyPossessions/applyCategoryVisibility but do not add or remove a visible
+  // node or link — arrange only when the shown graph really moved
+  if (shownKey === lastShownKey) return;
   clearTimeout(reflowTimer);
   reflowTimer = setTimeout(() => {
+    const currentKey = shownGraphKey();
     // a saved/curated run is in flight and nothing has actually changed since
     // it started → it already arranges exactly this graph; don't supersede it
-    if (savedRunHidden !== null && cy.nodes('.hidden').length === savedRunHidden) return;
+    if (savedRunHidden !== null && cy.nodes('.hidden').length === savedRunHidden) {
+      lastShownKey = currentKey;
+      return;
+    }
+    lastShownKey = currentKey;
     // skipSaved + visibleOnly: a graph change must RECOMPUTE on what's shown —
     // re-applying the bundled/curated snapshot would hold the full-graph
     // positions (nothing moves), and a live compute that still anchors on the
@@ -1971,7 +2011,7 @@ initPossessions({
   cy,
   focusOwned: () => focusOwned,
   isolatedRoot: () => isolatedRoot,
-  applyCategoryVisibility, updateReadout, scheduleReflow, fitSoon,
+  applyCategoryVisibility, updateReadout, scheduleReflow, fitSoon, shownGraphKey,
 });
 
 /* ── selection / isolation / panel ──────────────────────────── */

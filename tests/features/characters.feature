@@ -10,19 +10,19 @@ Feature: Per-character graph state and skill levels
   Scenario: A new character starts at level 1 in every skill
     When I create a character named "Alice"
     Then the level in "Artisan" is 1
-    And the total level is 12
+    And the total level is 13
 
   Scenario: Raising a skill level raises the total
     When I create a character named "Alice"
     And I set the level in "Artisan" to 20
     Then the level in "Artisan" is 20
-    And the total level is 31
+    And the total level is 32
 
   Scenario: A level above the maximum is clamped
     When I create a character named "Alice"
     And I set the level in "Artisan" to 200
     Then the level in "Artisan" is 99
-    And the total level is 110
+    And the total level is 111
 
   Scenario: A level below the minimum is raised to the minimum
     When I create a character named "Alice"

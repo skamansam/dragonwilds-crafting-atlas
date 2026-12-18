@@ -5,7 +5,7 @@ Feature: Reading what a region holds off its own wiki page
   reads the *place* pages where found-in reads the *item* pages. The parsing and
   the title → node-id resolution are pure (scripts/region-resources-core.mjs),
   so they are driven directly here; the generator only adds the cache and  the network, and the app folds the result into the region hubs. The same page
-  that names the 34 regions also says how they nest, so its ==Geography== section
+  that names the 35 regions also says how they nest, so its ==Geography== section
   is parsed here too: the five divisions and the regions each one holds.
 
   Background: the atlas the region pages are read against

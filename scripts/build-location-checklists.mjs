@@ -221,7 +221,7 @@ const consumerSkills = id => {
 // Agility first and Woodcutting last, which is backwards for progression) ----
 const SKILL_ORDER = [
   'Attack', 'Woodcutting', 'Mining', 'Cooking', 'Fishing', 'Farming',
-  'Magic', 'Ranged', 'Construction', 'Artisan', 'Runecrafting', 'Agility',
+  'Magic', 'Ranged', 'Prayer', 'Construction', 'Artisan', 'Runecrafting', 'Agility',
 ];
 const skillRank = sk => { const i = SKILL_ORDER.indexOf(sk); return i < 0 ? SKILL_ORDER.length : i; };
 

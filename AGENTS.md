@@ -134,8 +134,8 @@ them as you touch them, not in a sweep.
   supplies.
 - **Heavy work does not block the UI.** Layouts run with per-preset caps, or off
   the main thread through `layout-worker.js`, or from the saved-position
-  snapshots. The map is at the documented budget — 2,052 nodes / 5,316 edges as
-  of 2026-10-11 — so measure a real layout before claiming a speed-up, and never
+  snapshots. The map is at the documented budget — 2,308 nodes / 5,822 edges as
+  of 2026-12-18 — so measure a real layout before claiming a speed-up, and never
   add a second synchronous full-map pass.
 - **Few dependencies, and no runtime CDN.** Vendor into `public/vendor/` only
   after a real discussion; dev-only tooling is fine.

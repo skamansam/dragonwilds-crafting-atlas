@@ -58,7 +58,7 @@ The exports bundle turns the atlas into a [Cytoscape Desktop](https://cytoscape.
   columns), `spell` (cast cost), `skill-gate` (unlock ladder), `region` (found-here spoke),
   `quest` (region → quest → reward) and `mount` (quest → mount unlock) — so the edge kinds
   can be styled or filtered independently.
-- **Region hubs** ship as their own node class: all thirty-four `kind=region` nodes — every
+- **Region hubs** ship as their own node class: all thirty-five `kind=region` nodes — every
   division and territory the Ashenfall page names, whether the wiki places an item in it
   (`found-in.js`, mined from the item pages' prose), lists resources for it
   (`region-resources.js`, mined from the region pages' own `==Resources==` sections) or sets a
@@ -69,7 +69,7 @@ The exports bundle turns the atlas into a [Cytoscape Desktop](https://cytoscape.
   the wiki places there with the gather method ("Ash Tree (chopped); …") and a **questsHere**
   column. They are map aids, not crafting steps — filter them out with `kind ≠ region` for
   pure recipe analysis.
-- **Quests and mounts** are nodes too: 37 `kind=quest` nodes (gold octagons) with their
+- **Quests and mounts** are nodes too: 43 `kind=quest` nodes (gold octagons) with their
   `tier` and `whereToStart` columns and a `rewards` list, joined to their region and to the
   items they grant by gold `quest` edges; 20 `kind=mount` nodes for the terrorbird and magic
   carpet variants plus the base mounts, reached from the quests that unlock them by violet
@@ -99,7 +99,7 @@ A fresh browser does not open on all 2,000+ nodes at once: it opens on the start
 computed from the data rather than listed by hand — the tutorial quest (**First Steps**, the one
 the wiki says starts automatically), the region it is set in (**Temple Woods**) and the division
 above it (**Brynmoor**), everything found in that region, and every **skill** node, because the
-skills panel is the other thing a new character already has (41 nodes). Its **dead ends** come with
+skills panel is the other thing a new character already has (42 nodes). Its **dead ends** come with
 it: the tutorial region is mostly ore veins, trees and drops, and those have no recipe, so the
 ordinary dead-end filter would hide the very items the view exists to show.
 
@@ -253,14 +253,14 @@ unrelated params such as `?tour=robes` are preserved. The parameter list lives i
   and the **mounts** the Mount page says it unlocks. Open a quest to read its **Where to
   start** line (the wiki's own wording) with every reward as a click-to-jump row; open a
   mount for **How to get it**, the quests it needs and the vestige item that unlocks it. All
-  37 quests and 21 mounts, mined from the two wiki pages. Toggle the layer with the legend's
+  43 quests and 21 mounts, mined from the two wiki pages. Toggle the layer with the legend's
   **Quests**/**Mounts** kinds or the **Quest links** row (LINKS). Quests and mounts are story
   context, not crafting steps: recipes, plans, paths and counts ignore them.
 - **Isolate tree** (panel button): shows only the subtree, auto-revealing every category.
   The **depth input** beside it limits how many recipe steps the direction modes walk
   (empty = the whole tree to the leaves); the default **requires + 1 enable** walk ignores it
   and always shows the full upstream.
-- **Search**: fuzzy matching across all 1,900+ nodes with icon suggestions; **/** focuses it.
+- **Search**: fuzzy matching across all 2,300+ nodes with icon suggestions; **/** focuses it.
 - **Legend = the control surface**: everything that shapes what the map shows toggles from
   the top-left legend. **Crafts** — every item kind; **View** — **Starting area** (the
   first-load view above), **Dead ends** (items nothing crafts — on with the starting view,
@@ -398,14 +398,14 @@ Sword' })` — which is how the acceptance suite drives every one of them.
 
 ## What's in the data
 
-- **1,951 nodes** — every item, station, resource node and spell page on the wiki
-- **3,373 dependency edges** — material → product from all 1,563 unique `{{Recipe}}` templates
+- **2,308 nodes** — every item, station, resource node and spell page on the wiki
+- **5,822 dependency edges** — material → product from all 1,834 unique `{{Recipe}}` templates
   (including tabber recipe variants and build-menu items)
-- **37 spells** with their skill, level gate and rune costs (rune → spell edges included)
-- **12 skills** with their level-up unlock tables (items unlocked at each level = "Skill gates")
-- Icons for ~95% of nodes, downloaded from the wiki; the rest fall back to category glyphs
+- **40 spells** with their skill, level gate and rune costs (rune → spell edges included)
+- **13 skills** with their level-up unlock tables (items unlocked at each level = "Skill gates")
+- Icons for ~94% of nodes, downloaded from the wiki; the rest fall back to category glyphs
 
-Data is a **manual snapshot** of the wiki as of the 1.0 update (15 September 2026).
+Data is a **manual snapshot** of the wiki as of the 1.1 update (Eye on Ashenfall – Luminance, 8 December 2026), refreshed 18 December 2026.
 It is refreshed by hand after major game updates — there is no scheduled or automated
 re-scraping of the wiki; the deploy workflow only rebuilds and uploads what is committed in
 `public/` and `src/`.

@@ -146,7 +146,7 @@ for (const region of CANON_REGIONS) {
 // not get hold of is unknown, and is only ever reported
 const { stubs, unknown } = splitRegionPages(CANON_REGIONS, wikitextByRegion);
 
-// The same page that names the 34 regions also says how they nest: its
+// The same page that names the 35 regions also says how they nest: its
 // ==Geography== section lists the five territorial divisions and the regions
 // each one is made of. No region page repeats that, so this is the only source
 // for "Temple Woods is in Brynmoor", and the app draws it as a link.

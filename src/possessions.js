@@ -29,11 +29,12 @@ let afterVisibility = () => {};  // applyCategoryVisibility
 let refreshReadout = () => {};   // updateReadout
 let reflow = () => {};           // scheduleReflow
 let fitView = () => {};          // fitSoon
+let shownKey = () => '';         // the visible node + edge set
 let ownedCountEl = null;
 
 export function initPossessions({
   cy: graph, focusOwned, isolatedRoot,
-  applyCategoryVisibility, updateReadout, scheduleReflow, fitSoon,
+  applyCategoryVisibility, updateReadout, scheduleReflow, fitSoon, shownGraphKey,
 } = {}) {
   cy = graph;
   if (focusOwned) isFocusOwned = focusOwned;
@@ -42,6 +43,7 @@ export function initPossessions({
   if (updateReadout) refreshReadout = updateReadout;
   if (scheduleReflow) reflow = scheduleReflow;
   if (fitSoon) fitView = fitSoon;
+  if (shownGraphKey) shownKey = shownGraphKey;
   ownedCountEl = document.getElementById('ownedCount');
 }
 
@@ -92,6 +94,7 @@ function applyOwnedMarks() {
 }
 
 export function applyPossessions() {
+  const shownBefore = shownKey();
   applyOwnedMarks();
   if (!isFocusOwned()) {
     cy.batch(() => {
@@ -100,8 +103,12 @@ export function applyPossessions() {
       afterVisibility();
     });
     refreshReadout();
-    reflow();
-    if (!getIsolatedRoot()) fitView();
+    // only a change to the shown node/link set warrants a reflow or refit —
+    // ticking an owned item or editing a field is a repaint, not a graph move
+    if (shownKey() !== shownBefore) {
+      reflow();
+      if (!getIsolatedRoot()) fitView();
+    }
     return;
   }
   const reach = propagateReach();
@@ -122,5 +129,5 @@ export function applyPossessions() {
     afterVisibility();
   });
   refreshReadout();
-  reflow();
+  if (shownKey() !== shownBefore) reflow();
 }

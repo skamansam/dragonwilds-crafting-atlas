@@ -22,9 +22,10 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'cache', 'xp');
 fs.mkdirSync(OUT, { recursive: true });
 
-// skillxp templates seen in the raw pages (grep cache/raw): only ConstructionXP.
-// Extend this set if a future scrape finds other {{FooXP|...}} forms.
-const WANTED = ['Construction'];
+// skillxp templates seen in the raw pages (grep cache/raw): ConstructionXP and,
+// since the December 2026 refresh, ArtisanXP. Extend this set if a future scrape
+// finds other {{FooXP|...}} forms.
+const WANTED = ['Construction', 'Artisan'];
 
 const RAW = path.join(ROOT, 'cache', 'raw');
 const used = new Set();

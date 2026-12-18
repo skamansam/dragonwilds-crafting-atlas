@@ -1,10 +1,16 @@
 // Builds public/quests.js — the quest layer of the atlas, mined from the wiki's
 // Quests page (cache/raw/464.json, fetched on demand by fetch-page.mjs):
 //
-//   * `==List of quests==` tables give, per quest, its type (primary/secondary),
-//     the region(s) it sits in and the wiki's "Where to Start" line — that line
-//     becomes the quest node's description in the app.
-//   * `==List of unique quest rewards==` tables pair each reward item with the
+//   * The quest tables give, per quest, its type (primary/secondary), tier and
+//     the region(s) it sits in. Since the December 2026 wiki restructure the
+//     Quests page only transcludes `List of quests` and `List of unique quest
+//     rewards` (`{{:…}}`), so those are expanded before parsing. The primary
+//     table columns are Quests | Region/area | Saga/Type | Release Date; the
+//     secondary table is Region/Area | Quests | Date (with rowspan regions).
+//   * "Where to Start" is no longer a column there; it is read from each quest
+//     article's own `{{Quest details|start=…}}` line — that becomes the quest
+//     node's description in the app.
+//   * `List of unique quest rewards` tables pair each reward item with the
 //     quest that grants it, which becomes the quest → item half of the graph.
 //     Sub-headings (Cape, Furniture, Food, …) are display-only grouping.
 //
@@ -137,30 +143,96 @@ function expandRowspans(rows) {
 
 /* ── the two parses ────────────────────────────────────────────── */
 
-/** quest name → the wiki's "Where to Start" text, from `==List of quests==` */
+/**
+ * Every quest row in the quest list tables, in page order. Handles both the
+ * pre-December-2026 table (Type | Quests | Region | Where to Start) and the one
+ * the wiki now transcludes (primary: Quests | Region/area | Saga/Type |
+ * Release Date; secondary: Region/Area | Quests | Date, regions by rowspan).
+ * The quest column is found by header, not position, because the two tables
+ * swap the first two columns.
+ */
 function parseQuestTables(wikitext, log) {
   const quests = [];
   for (const tbl of tables(wikitext)) {
     const { headers, rows } = parseTable(tbl);
-    if (!headers.some(h => /where to start/i.test(h))) continue; // the reward tables don't have it
+    const lowerHeaders = headers.map(h => h.toLowerCase().trim());
+    const questCol = lowerHeaders.findIndex(h => /^quests?$/.test(h));
+    const regionCol = lowerHeaders.findIndex(h => /^region(\/area)?$/.test(h));
+    if (questCol < 0 || regionCol < 0) continue; // reward/other tables
+    const typeCol = lowerHeaders.findIndex(h => /saga\/type|^type$/.test(h));
+    const startCol = lowerHeaders.findIndex(h => /where to start/i.test(h));
     const rowsOut = expandRowspans(rows);
     for (const row of rowsOut) {
-      const [typeCell, nameCell, regionCell, startCell] = row;
+      const nameCell = row[questCol];
       if (!nameCell || !/\[\[/.test(nameCell)) continue;
       const name = firstLink(nameCell);
       if (!name) continue;
-      const type = /secondary/i.test(stripMarkup(typeCell || '')) ? 'secondary' : 'primary';
+      const typeText = stripMarkup(row[typeCol] || '');
+      // old tables carried the type in their first column; the new primary
+      // table's Saga/Type column is Tutorial/Kuldra's/… instead
+      const type = /\bsecondary\b/i.test(typeText) || typeCol < 0
+        ? 'secondary'
+        : 'primary';
+      const legacyTier = /\b(primary|secondary)\/tutorial\b/i.test(typeText) ? typeText : '';
+      const tier = legacyTier || `${type === 'primary' ? 'Primary' : 'Secondary'}${/tutorial/i.test(typeText) ? '/Tutorial' : ''}`;
       quests.push({
         name,
         type,
-        tier: stripMarkup(typeCell || '') || (type === 'primary' ? 'Primary' : 'Secondary'),
-        regions: [...new Set(links(regionCell || '').map(stripMarkup).filter(Boolean))],
-        whereToStart: stripMarkup(startCell || ''),
+        tier,
+        regions: [...new Set(links(row[regionCol] || '').map(stripMarkup).filter(Boolean))],
+        whereToStart: startCol >= 0 ? stripMarkup(row[startCol] || '') : '',
       });
     }
   }
   log(`quests parsed: ${quests.length}`);
   return quests;
+}
+
+/** The first `{{Quest details …}}` template on a page, or null. Brace-walked so
+ *  nested templates/links inside a field cannot cut it short. */
+function questDetailsTemplate(wikitext) {
+  const startMatch = /\{\{\s*Quest details\b/i.exec(wikitext);
+  if (!startMatch) return null;
+  let depth = 0;
+  let index = startMatch.index;
+  while (index < wikitext.length) {
+    const two = wikitext.slice(index, index + 2);
+    if (two === '{{') { depth += 1; index += 2; continue; }
+    if (two === '}}') {
+      depth -= 1;
+      index += 2;
+      if (depth === 0) return wikitext.slice(startMatch.index, index);
+      continue;
+    }
+    index += 1;
+  }
+  return null;
+}
+
+/** Fill each quest's "Where to Start" from its own article's Quest details
+ *  `start=` line; the list table no longer carries that column. */
+function addWhereToStartFromArticles(quests, log) {
+  const articleByCanon = new Map();
+  for (const file of fs.readdirSync(path.join(ROOT, 'cache/raw'))) {
+    if (!file.endsWith('.json')) continue;
+    try {
+      const page = JSON.parse(fs.readFileSync(path.join(ROOT, 'cache/raw', file), 'utf8'));
+      if (page.title && !/^Template:/i.test(page.title)) articleByCanon.set(canon(page.title), page.wikitext || '');
+    } catch { /* half-written cache entry */ }
+  }
+  let filled = 0;
+  for (const quest of quests) {
+    if (quest.whereToStart) continue;
+    const wikitext = articleByCanon.get(canon(quest.name));
+    if (!wikitext) continue;
+    const details = questDetailsTemplate(wikitext);
+    if (!details) continue;
+    const startLine = /\|\s*start\s*=\s*([^\n]*)/.exec(details);
+    if (!startLine) continue;
+    quest.whereToStart = stripMarkup(startLine[1]);
+    if (quest.whereToStart) filled += 1;
+  }
+  log(`whereToStart read from quest articles: ${filled} (missing: ${quests.filter(q => !q.whereToStart).length})`);
 }
 
 /** quest name → [{ item, post, during }] from `==List of unique quest rewards==` */
@@ -193,11 +265,22 @@ function parseRewardTables(wikitext, log) {
 
 /* ── run ───────────────────────────────────────────────────────── */
 
+const REWARDS_PAGE = 'List of unique quest rewards';
 const refresh = process.argv.includes('--refresh');
 const page = await fetchPage(PAGE, { refresh });
-const wikitext = page.wikitext;
+// The Quests page now transcludes the quest list with {{:List of quests}} and
+// links the rewards list with {{Main|List of unique quest rewards}}; read both
+// subpages so the tables (and their rowspans) are parsed as one page.
+const subpageWikitext = [];
+for (const match of [...page.wikitext.matchAll(/\{\{:([^}|]+)\}\}/g)]) {
+  const subpage = await fetchPage(match[1].trim());
+  subpageWikitext.push(subpage.wikitext);
+}
+const rewardsPage = await fetchPage(REWARDS_PAGE, { refresh });
+const wikitext = `${page.wikitext}\n${subpageWikitext.join('\n')}\n${rewardsPage.wikitext}`;
 
 const quests = parseQuestTables(wikitext, console.log);
+addWhereToStartFromArticles(quests, console.log);
 const rewardsByQuest = parseRewardTables(wikitext, console.log);
 
 // item reward → atlas node id (data.json ids are display names)
@@ -206,6 +289,10 @@ const nodeIdByCanon = new Map();
 for (const n of D.nodes) if (!nodeIdByCanon.has(canon(n.id))) nodeIdByCanon.set(canon(n.id), n.id);
 
 const questByCanon = new Map(quests.map(q => [canon(q.name), q.name]));
+// The reward table spells "Black Knight's Fortress" where the quest list says
+// "Black Knight Fortress"; a possessive apostrophe is the only drift allowed.
+const canonPossessive = s => canon(String(s).toLowerCase().replace(/['’]s\b/g, ''));
+const questByLooseCanon = new Map(quests.map(q => [canonPossessive(q.name), q.name]));
 const unresolved = [];
 let linkedRewards = 0;
 
@@ -213,7 +300,7 @@ for (const q of quests) {
   q.rewards = [];
 }
 for (const [questName, list] of rewardsByQuest) {
-  const target = questByCanon.get(canon(questName));
+  const target = questByCanon.get(canon(questName)) || questByLooseCanon.get(canonPossessive(questName));
   if (!target) { unresolved.push(`quest "${questName}" (from the reward table) has no row in the quest list`); continue; }
   const q = quests.find(x => x.name === target);
   for (const r of list) {

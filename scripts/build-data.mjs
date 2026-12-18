@@ -17,7 +17,10 @@ console.log('recipes:', recipes.length);
 
 // ---------- canonical names + nodes ----------
 const iconFor = (name) => iconManifest[name] || iconManifest[name + '.png'] || null;
-const CANONICAL_SKILLS = new Set(['Attack', 'Magic', 'Ranged', 'Mining', 'Woodcutting', 'Farming', 'Fishing', 'Runecrafting', 'Construction', 'Artisan', 'Cooking', 'Agility']);
+// Prayer joined the playable list in the 1.1 Luminance update (8 December 2026).
+// Hunter and Slayer have wiki pages but are marked {{Future content}} for 2027,
+// and skill perks (Greater Anima Siphoning, Culinary Confidence) are not skills.
+const CANONICAL_SKILLS = new Set(['Attack', 'Magic', 'Ranged', 'Prayer', 'Mining', 'Woodcutting', 'Farming', 'Fishing', 'Runecrafting', 'Construction', 'Artisan', 'Cooking', 'Agility']);
 const nodeIndex = new Map();
 
 function ensureNode(name, patch = {}) {

@@ -21,6 +21,9 @@ export const CANON_REGIONS = [
 	"Temple Woods",
 	"Bramblemead Valley",
 	"Whispering Swamp",
+	// added by the 1.1 Luminance update (8 December 2026): an isolated elven
+	// woodland beyond the Brynmoor swamps, titled as a region with its own page
+	"Disgleiried",
 	"Ghornfell",
 	"Fractured Plains",
 	"Bloodblight Swamp",

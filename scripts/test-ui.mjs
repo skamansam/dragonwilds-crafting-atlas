@@ -824,8 +824,19 @@ async function secEdits() {
   ok('owned tick sits beside the title, grouped with ✎', await page.$eval('#btnEditData', el =>
     el.nextElementSibling && el.nextElementSibling.id === 'btnOwn'));
   ok('owned tick is icon-only', await page.$eval('#btnOwn', el => el.textContent.trim() === '☐'));
+  // an owned tick is a property change, not a graph change: no layout, no move
+  await page.waitForFunction(() => !document.getElementById('layoutInd')?.classList.contains('on'), null, { timeout: 30000 }).catch(() => {});
+  const positionsBeforeOwn = await page.evaluate(() => window.__cy.nodes().map(n => {
+    const p = n.position(); return n.id() + ':' + Math.round(p.x) + ',' + Math.round(p.y);
+  }).join('|'));
   await page.click('#btnOwn');
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(600);
+  ok('marking owned does not recompute the layout', await page.evaluate((before) => {
+    const now = window.__cy.nodes().map(n => {
+      const p = n.position(); return n.id() + ':' + Math.round(p.x) + ',' + Math.round(p.y);
+    }).join('|');
+    return now === before && !document.getElementById('layoutInd').classList.contains('on');
+  }, positionsBeforeOwn));
   ok('owned tick flips to ☑ in the header', await page.$eval('#btnOwn', el => el.textContent.trim() === '☑'));
   ok('owned tick writes the ledger', await page.evaluate(() =>
     (JSON.parse(localStorage.getItem('dw.owned') || '[]')).includes('Iron Bar')));
@@ -860,12 +871,23 @@ async function secEdits() {
   ok('link removal drops the edge', await page.evaluate(() =>
     window.__cy.getElementById('usr:Iron Bar→Ash Logs:makes').empty()));
 
-  // change the name + description and save
+  // change the name + description and save — a property edit, not a graph change:
+  // the shown nodes and links are the same, so the layout must not rerun
   const original = await page.$eval('#peName', el => el.value);
+  await page.waitForFunction(() => !document.getElementById('layoutInd')?.classList.contains('on'), null, { timeout: 30000 }).catch(() => {});
+  const positionsBeforeEdit = await page.evaluate(() => window.__cy.nodes().map(n => {
+    const p = n.position(); return n.id() + ':' + Math.round(p.x) + ',' + Math.round(p.y);
+  }).join('|'));
   await page.fill('#peName', 'Iron Bar ✎');
   await page.fill('#peDesc', 'Edited by the test suite.');
   await page.click('#peSave');
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(600);
+  ok('saving a property edit does not recompute the layout', await page.evaluate((before) => {
+    const now = window.__cy.nodes().map(n => {
+      const p = n.position(); return n.id() + ':' + Math.round(p.x) + ',' + Math.round(p.y);
+    }).join('|');
+    return now === before && !document.getElementById('layoutInd').classList.contains('on');
+  }, positionsBeforeEdit));
   ok('panel title shows the edited name', (await page.$eval('#panelTitle', el => el.textContent)) === 'Iron Bar ✎');
   ok('graph label follows the edit', await page.evaluate(() =>
     window.__cy.getElementById('Iron Bar').data('label') === 'Iron Bar ✎'));
@@ -1960,9 +1982,11 @@ async function secQuests() {
   const rPanel = await page.evaluate(() => ({
     body: document.getElementById('panelBody').textContent,
     rows: [...document.querySelectorAll('#panelBody [data-goto]')].map(e => e.dataset.goto),
+    // read the count off the overlay, not a literal: new quests move it
+    expectedQuests: window.DW_QUESTS?.regionQuests?.Brynmoor?.length ?? 0,
   }));
   ok('the region hub lists the quests set in it',
-    /Quests here \(6\)/.test(rPanel.body) && rPanel.rows.includes('Goblin Diplomacy'), rPanel.rows.slice(0, 4).join(', '));
+    new RegExp(`Quests here \\(${rPanel.expectedQuests}\\)`).test(rPanel.body) && rPanel.rows.includes('Goblin Diplomacy'), rPanel.rows.slice(0, 4).join(', '));
 
   // ── region resources (scripts/build-region-resources.mjs) ────────
   // The region pages' own ==Resources== sections, folded into the same hubs.

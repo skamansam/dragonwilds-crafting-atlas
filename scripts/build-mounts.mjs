@@ -191,7 +191,12 @@ function resolveName(name) {
   // prefer ids that extend the name (the wiki prefixes cosmetic items) over
   // ids the name extends ("Magic" ⊂ "Magic Carpet" is a different thing).
   const extendsName = allIds.filter(id => canon(id).includes(c));
-  const pool = extendsName.length ? extendsName : allIds.filter(id => c.includes(canon(id)));
+  // Only a name that STARTS with a dataset id is the same thing shortened
+  // ("Billionaire Blanket" must never fall through to "Air" just because
+  // "billionaire" contains those letters). Veto any match shorter than 4 chars.
+  const pool = extendsName.length
+    ? extendsName
+    : allIds.filter(id => canon(id).length >= 4 && c.startsWith(canon(id)));
   if (!pool.length) return null;
   const scored = pool.map(id => ({ id, d: canon(id).length - c.length })).sort((a, b) => a.d - b.d);
   // only mount nodes, or a single unambiguous item node — never guess between two

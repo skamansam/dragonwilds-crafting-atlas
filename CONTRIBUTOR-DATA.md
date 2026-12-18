@@ -130,7 +130,7 @@ Conventions that matter:
   from are offered (a monster's own marker is not a find), and the artifact names
   every type it filters on so a version skew cannot open a silently empty map.
 - **Every canonical region is a hub**, `src/regions.js`'s list being the whole
-  set (32 place names plus the 2 quest-only regions the Quests page uses):
+  set (33 place names plus the 2 quest-only regions the Quests page uses):
   members, quests or neither. A region the wiki has written nothing for yet is a real node with an
   empty codex — `region-resources.js`'s **`stubs`** is what lets that codex say
   *the page has no `==Resources==` section yet* instead of showing a blank list;
@@ -482,7 +482,7 @@ Notes and traps:
 - **Re-running `build-location-checklists.mjs` overwrites `docs/checklists/`.**
   If the previous tables had answers, merge them back into `public/found-in.js`
   first.
-- The wiki is a **manual snapshot** (currently the 1.0 update, 15 Sept 2026);
+- The wiki is a **manual snapshot** (currently the 1.1 update, Eye on Ashenfall – Luminance, 8 Dec 2026, refreshed 18 Dec 2026);
   there is no scheduled re-scrape. Say so in the PR if you move the snapshot
   date, and update the README's "What's in the data" counts to match.
 
